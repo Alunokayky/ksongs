@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import '../models/song_model.dart';
 
 enum RepeatOption { off, all, one }
@@ -28,7 +30,6 @@ class AudioPlayerService extends ChangeNotifier {
   Stream<Duration?> get durationStream => _player.durationStream;
 
   AudioPlayerService() {
-    // Atualiza a interface sempre que o estado de reprodução mudar
     _player.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
         _handleSongCompleted();
@@ -37,7 +38,6 @@ class AudioPlayerService extends ChangeNotifier {
     });
   }
 
-  // Carrega uma lista de músicas na fila e inicia a faixa escolhida
   Future<void> setQueueAndPlay(List<SongModel> songs, int startIndex) async {
     if (songs.isEmpty || startIndex < 0 || startIndex >= songs.length) return;
     _queue = List.from(songs);
@@ -45,13 +45,26 @@ class AudioPlayerService extends ChangeNotifier {
     await _playCurrent();
   }
 
-  // Toca a música no índice atual
+  // Toca a música atual enviando os metadados para a tela de bloqueio (RF05 e RF06)
   Future<void> _playCurrent() async {
     final song = currentSong;
     if (song == null) return;
 
     try {
-      await _player.setFilePath(song.filePath);
+      if (Platform.isAndroid || Platform.isIOS) {
+        final audioSource = AudioSource.file(
+          song.filePath,
+          tag: MediaItem(
+            id: song.id,
+            title: song.title,
+            artist: song.artist,
+            album: song.album,
+          ),
+        );
+        await _player.setAudioSource(audioSource);
+      } else {
+        await _player.setFilePath(song.filePath);
+      }
       await _player.play();
       notifyListeners();
     } catch (e) {
@@ -59,7 +72,6 @@ class AudioPlayerService extends ChangeNotifier {
     }
   }
 
-  // Alterna entre Play e Pause
   Future<void> togglePlayPause() async {
     if (_player.playing) {
       await _player.pause();
@@ -69,19 +81,16 @@ class AudioPlayerService extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Para a reprodução e volta ao início da faixa
   Future<void> stop() async {
     await _player.stop();
     await _player.seek(Duration.zero);
     notifyListeners();
   }
 
-  // Avança ou retrocede na barra de progresso
   Future<void> seek(Duration position) async {
     await _player.seek(position);
   }
 
-  // Próxima faixa (respeitando modo aleatório e repetição)
   Future<void> next() async {
     if (_queue.isEmpty) return;
 
@@ -107,7 +116,6 @@ class AudioPlayerService extends ChangeNotifier {
     }
   }
 
-  // Faixa anterior (reinicia se já passou de 3 segundos, ou volta para anterior)
   Future<void> previous() async {
     if (_queue.isEmpty) return;
 
@@ -127,7 +135,6 @@ class AudioPlayerService extends ChangeNotifier {
     }
   }
 
-  // Adiciona uma música logo após a faixa atual na fila
   void playNextInQueue(SongModel song) {
     if (_queue.isEmpty) {
       setQueueAndPlay([song], 0);
@@ -137,13 +144,11 @@ class AudioPlayerService extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Liga/desliga o modo aleatório
   void toggleShuffle() {
     _isShuffle = !_isShuffle;
     notifyListeners();
   }
 
-  // Alterna entre: Desligado -> Repetir Tudo -> Repetir Uma
   void cycleRepeatOption() {
     switch (_repeatOption) {
       case RepeatOption.off:
@@ -159,7 +164,6 @@ class AudioPlayerService extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Decide o que fazer quando uma música chega ao fim
   Future<void> _handleSongCompleted() async {
     if (_repeatOption == RepeatOption.one) {
       await seek(Duration.zero);

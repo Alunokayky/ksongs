@@ -1,8 +1,20 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'screens/home_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Inicializa os controles na central de notificações e tela de bloqueio (Android/iOS)
+  if (Platform.isAndroid || Platform.isIOS) {
+    await JustAudioBackground.init(
+      androidNotificationChannelId: 'com.example.ksongs.channel.audio',
+      androidNotificationChannelName: 'Reprodução Ksongs',
+      androidNotificationOngoing: true,
+    );
+  }
+
   runApp(const KsongsApp());
 }
 
