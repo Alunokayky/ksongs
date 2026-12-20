@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../services/audio_player_service.dart';
+import 'song_cover.dart';
 
 class MiniPlayer extends StatelessWidget {
   final AudioPlayerService audioService;
@@ -37,17 +38,10 @@ class MiniPlayer extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1DB954).withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Icon(
-                    Icons.music_note,
-                    color: Color(0xFF1DB954),
-                  ),
+                SongCover(
+                  coverPath: song.coverPath,
+                  size: 42,
+                  borderRadius: 6,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

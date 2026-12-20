@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../services/audio_player_service.dart';
 import '../utils/time_formatter.dart';
+import '../widgets/song_cover.dart';
 
 class PlayerScreen extends StatelessWidget {
   final AudioPlayerService audioService;
@@ -17,12 +18,14 @@ class PlayerScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.keyboard_arrow_down, size: 32, color: Colors.white),
+          icon: const Icon(Icons.keyboard_arrow_down,
+              size: 32, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
           'TOCANDO AGORA',
-          style: TextStyle(fontSize: 13, letterSpacing: 1.5, color: Colors.white70),
+          style:
+              TextStyle(fontSize: 13, letterSpacing: 1.5, color: Colors.white70),
         ),
         centerTitle: true,
         actions: [
@@ -52,14 +55,13 @@ class PlayerScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  // Arte do Álbum (responsiva para celular e janela desktop)
                   Flexible(
                     child: AspectRatio(
                       aspectRatio: 1,
                       child: Container(
-                        constraints: const BoxConstraints(maxWidth: 320, maxHeight: 320),
+                        constraints: const BoxConstraints(
+                            maxWidth: 320, maxHeight: 320),
                         decoration: BoxDecoration(
-                          color: Colors.grey[900],
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
@@ -69,17 +71,15 @@ class PlayerScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.album,
-                          size: 120,
-                          color: activeColor,
+                        child: SongCover(
+                          coverPath: song.coverPath,
+                          size: 320,
+                          borderRadius: 16,
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Título e Artista
                   Column(
                     children: [
                       Text(
@@ -106,8 +106,6 @@ class PlayerScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-
-                  // Barra de Progresso Interativa (RF04)
                   StreamBuilder<Duration>(
                     stream: audioService.positionStream,
                     builder: (context, posSnapshot) {
@@ -130,29 +128,35 @@ class PlayerScreen extends StatelessWidget {
                                   activeTrackColor: activeColor,
                                   inactiveTrackColor: Colors.white24,
                                   thumbColor: Colors.white,
-                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                  thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 6),
                                   trackHeight: 4,
                                 ),
                                 child: Slider(
                                   value: currentMs,
                                   max: maxMs,
                                   onChanged: (value) {
-                                    audioService.seek(Duration(milliseconds: value.toInt()));
+                                    audioService.seek(
+                                        Duration(milliseconds: value.toInt()));
                                   },
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       TimeFormatter.formatDuration(position),
-                                      style: const TextStyle(color: Colors.white60, fontSize: 12),
+                                      style: const TextStyle(
+                                          color: Colors.white60, fontSize: 12),
                                     ),
                                     Text(
                                       TimeFormatter.formatDuration(duration),
-                                      style: const TextStyle(color: Colors.white60, fontSize: 12),
+                                      style: const TextStyle(
+                                          color: Colors.white60, fontSize: 12),
                                     ),
                                   ],
                                 ),
@@ -163,20 +167,21 @@ class PlayerScreen extends StatelessWidget {
                       );
                     },
                   ),
-
-                  // Controles Principais (RF03 e RF07)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       IconButton(
                         icon: Icon(
                           Icons.shuffle,
-                          color: audioService.isShuffle ? activeColor : Colors.white60,
+                          color: audioService.isShuffle
+                              ? activeColor
+                              : Colors.white60,
                         ),
                         onPressed: audioService.toggleShuffle,
                       ),
                       IconButton(
-                        icon: const Icon(Icons.skip_previous, color: Colors.white, size: 38),
+                        icon: const Icon(Icons.skip_previous,
+                            color: Colors.white, size: 38),
                         onPressed: audioService.previous,
                       ),
                       Container(
@@ -187,14 +192,17 @@ class PlayerScreen extends StatelessWidget {
                         child: IconButton(
                           iconSize: 40,
                           icon: Icon(
-                            audioService.isPlaying ? Icons.pause : Icons.play_arrow,
+                            audioService.isPlaying
+                                ? Icons.pause
+                                : Icons.play_arrow,
                             color: Colors.black,
                           ),
                           onPressed: audioService.togglePlayPause,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.skip_next, color: Colors.white, size: 38),
+                        icon: const Icon(Icons.skip_next,
+                            color: Colors.white, size: 38),
                         onPressed: audioService.next,
                       ),
                       IconButton(
@@ -219,7 +227,6 @@ class PlayerScreen extends StatelessWidget {
     );
   }
 
-  // Modal inferior mostrando a fila atual (RF08)
   void _showQueueModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -253,22 +260,29 @@ class PlayerScreen extends StatelessWidget {
                       final item = queue[index];
                       final isCurrent = index == audioService.currentIndex;
                       return ListTile(
-                        leading: Icon(
-                          isCurrent ? Icons.graphic_eq : Icons.music_note,
-                          color: isCurrent ? const Color(0xFF1DB954) : Colors.white54,
+                        leading: SongCover(
+                          coverPath: item.coverPath,
+                          size: 40,
+                          borderRadius: 6,
+                          isPlaying: isCurrent,
                         ),
                         title: Text(
                           item.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: isCurrent ? const Color(0xFF1DB954) : Colors.white,
-                            fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                            color: isCurrent
+                                ? const Color(0xFF1DB954)
+                                : Colors.white,
+                            fontWeight: isCurrent
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                         subtitle: Text(
                           item.artist,
-                          style: const TextStyle(color: Colors.white60, fontSize: 12),
+                          style: const TextStyle(
+                              color: Colors.white60, fontSize: 12),
                         ),
                         onTap: () {
                           audioService.setQueueAndPlay(queue, index);

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:material_ui/material_ui.dart';
 import '../models/playlist_model.dart';
 import '../models/song_model.dart';
 import '../services/audio_player_service.dart';
@@ -43,9 +44,44 @@ class _HomeScreenState extends State<HomeScreen> {
       _playlists = savedPlaylists;
       _isLoading = false;
     });
+    _refreshMissingCovers();
   }
 
-  // Adiciona novas músicas sem duplicar caminhos já existentes
+  // Extrai capas em segundo plano para músicas que já estavam salvas sem capa
+  Future<void> _refreshMissingCovers() async {
+    bool updated = false;
+    final Map<String, SongModel> updatedById = {};
+
+    for (int i = 0; i < _allSongs.length; i++) {
+      final song = _allSongs[i];
+      final hasCover =
+          song.coverPath != null && File(song.coverPath!).existsSync();
+      if (!hasCover && File(song.filePath).existsSync()) {
+        final refreshed =
+            await _scannerService.createSongFromPath(song.filePath);
+        if (refreshed.coverPath != null || refreshed.title != song.title) {
+          _allSongs[i] = refreshed;
+          updatedById[song.id] = refreshed;
+          updated = true;
+        }
+      }
+    }
+
+    if (updated && mounted) {
+      for (final playlist in _playlists) {
+        for (int i = 0; i < playlist.songs.length; i++) {
+          final replacement = updatedById[playlist.songs[i].id];
+          if (replacement != null) {
+            playlist.songs[i] = replacement;
+          }
+        }
+      }
+      setState(() {});
+      await _storageService.saveLibrary(_allSongs);
+      await _storageService.savePlaylists(_playlists);
+    }
+  }
+
   Future<void> _mergeAndSaveSongs(List<SongModel> newSongs) async {
     if (newSongs.isEmpty) return;
     final existingPaths = _allSongs.map((s) => s.filePath).toSet();
@@ -105,7 +141,15 @@ class _HomeScreenState extends State<HomeScreen> {
     await _storageService.savePlaylists(_playlists);
   }
 
-  // Abre janela para escolher em qual playlist adicionar a música
+  Future<void> _reorderSongsInPlaylist(
+      PlaylistModel playlist, int oldIndex, int newIndex) async {
+    setState(() {
+      final movedSong = playlist.songs.removeAt(oldIndex);
+      playlist.songs.insert(newIndex, movedSong);
+    });
+    await _storageService.savePlaylists(_playlists);
+  }
+
   void _showAddToPlaylistSheet(SongModel song) {
     showModalBottomSheet(
       context: context,
@@ -241,9 +285,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           onCreatePlaylist: _createPlaylist,
                           onDeletePlaylist: _deletePlaylist,
                           onRemoveSong: _removeSongFromPlaylist,
+                          onReorderSongs: _reorderSongsInPlaylist,
                         ),
                 ),
-                // Mini Player sempre visível acima da barra inferior
                 MiniPlayer(
                   audioService: _audioService,
                   onTap: () {
@@ -283,7 +327,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Column(
       children: [
-        // Barra de busca instantânea (RF11)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: TextField(
@@ -364,7 +407,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             _audioService.playNextInQueue(song);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Adicionada para tocar em seguida'),
+                                content:
+                                    Text('Adicionada para tocar em seguida'),
                                 duration: Duration(seconds: 1),
                               ),
                             );

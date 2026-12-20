@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:math';
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -30,45 +30,108 @@ class AudioPlayerService extends ChangeNotifier {
   Stream<Duration?> get durationStream => _player.durationStream;
 
   AudioPlayerService() {
+    _initAudioSession();
+    _listenToPlayerStreams();
+  }
+
+  Future<void> _initAudioSession() async {
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(const AudioSessionConfiguration.music());
+
+      session.becomingNoisyEventStream.listen((_) {
+        if (_player.playing) {
+          _player.pause();
+        }
+      });
+    } catch (e) {
+      debugPrint('Erro ao configurar AudioSession: $e');
+    }
+  }
+
+  void _listenToPlayerStreams() {
+    _player.currentIndexStream.listen((index) {
+      if (index != null && index >= 0 && index < _queue.length) {
+        _currentIndex = index;
+        notifyListeners();
+      }
+    });
+
     _player.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
-        _handleSongCompleted();
+        if (_repeatOption == RepeatOption.off) {
+          _player.pause();
+          _player.seek(Duration.zero, index: 0);
+        }
+      }
+      notifyListeners();
+    });
+
+    _player.shuffleModeEnabledStream.listen((enabled) {
+      _isShuffle = enabled;
+      notifyListeners();
+    });
+
+    _player.loopModeStream.listen((loopMode) {
+      switch (loopMode) {
+        case LoopMode.off:
+          _repeatOption = RepeatOption.off;
+          break;
+        case LoopMode.all:
+          _repeatOption = RepeatOption.all;
+          break;
+        case LoopMode.one:
+          _repeatOption = RepeatOption.one;
+          break;
       }
       notifyListeners();
     });
   }
 
-  Future<void> setQueueAndPlay(List<SongModel> songs, int startIndex) async {
-    if (songs.isEmpty || startIndex < 0 || startIndex >= songs.length) return;
-    _queue = List.from(songs);
-    _currentIndex = startIndex;
-    await _playCurrent();
+  AudioSource _createAudioSource(SongModel song) {
+    if (Platform.isAndroid || Platform.isIOS) {
+      Uri? artUri;
+      final dynamic songDynamic = song;
+      try {
+        final String? coverPath = songDynamic.coverPath;
+        if (coverPath != null && coverPath.isNotEmpty) {
+          artUri = Uri.file(coverPath);
+        }
+      } catch (_) {}
+
+      return AudioSource.file(
+        song.filePath,
+        tag: MediaItem(
+          id: song.id,
+          title: song.title,
+          artist: song.artist,
+          album: song.album,
+          artUri: artUri,
+        ),
+      );
+    } else {
+      return AudioSource.file(song.filePath);
+    }
   }
 
-  // Toca a música atual enviando os metadados para a tela de bloqueio (RF05 e RF06)
-  Future<void> _playCurrent() async {
-    final song = currentSong;
-    if (song == null) return;
+  Future<void> setQueueAndPlay(List<SongModel> songs, int startIndex) async {
+    if (songs.isEmpty || startIndex < 0 || startIndex >= songs.length) return;
+
+    _queue = List.from(songs);
+    _currentIndex = startIndex;
 
     try {
-      if (Platform.isAndroid || Platform.isIOS) {
-        final audioSource = AudioSource.file(
-          song.filePath,
-          tag: MediaItem(
-            id: song.id,
-            title: song.title,
-            artist: song.artist,
-            album: song.album,
-          ),
-        );
-        await _player.setAudioSource(audioSource);
-      } else {
-        await _player.setFilePath(song.filePath);
-      }
+      final sources = _queue.map(_createAudioSource).toList();
+      await _player.setAudioSources(
+        sources,
+        initialIndex: startIndex,
+        initialPosition: Duration.zero,
+      );
+
       await _player.play();
       notifyListeners();
     } catch (e) {
-      debugPrint('Erro ao reproduzir arquivo: $e');
+      debugPrint('Erro ao carregar fila de reprodução: $e');
     }
   }
 
@@ -93,84 +156,82 @@ class AudioPlayerService extends ChangeNotifier {
 
   Future<void> next() async {
     if (_queue.isEmpty) return;
-
-    if (_isShuffle && _queue.length > 1) {
-      final random = Random();
-      int nextIndex = _currentIndex;
-      while (nextIndex == _currentIndex) {
-        nextIndex = random.nextInt(_queue.length);
-      }
-      _currentIndex = nextIndex;
-      await _playCurrent();
-      return;
-    }
-
-    if (_currentIndex + 1 < _queue.length) {
-      _currentIndex++;
-      await _playCurrent();
+    if (_player.hasNext) {
+      await _player.seekToNext();
+      if (!_player.playing) await _player.play();
     } else if (_repeatOption == RepeatOption.all) {
-      _currentIndex = 0;
-      await _playCurrent();
-    } else {
-      await stop();
+      await _player.seek(Duration.zero, index: 0);
+      if (!_player.playing) await _player.play();
     }
   }
 
   Future<void> previous() async {
     if (_queue.isEmpty) return;
-
     if (_player.position.inSeconds > 3) {
       await seek(Duration.zero);
       return;
     }
-
-    if (_currentIndex - 1 >= 0) {
-      _currentIndex--;
-      await _playCurrent();
+    if (_player.hasPrevious) {
+      await _player.seekToPrevious();
+      if (!_player.playing) await _player.play();
     } else if (_repeatOption == RepeatOption.all) {
-      _currentIndex = _queue.length - 1;
-      await _playCurrent();
+      await _player.seek(Duration.zero, index: _queue.length - 1);
+      if (!_player.playing) await _player.play();
     } else {
       await seek(Duration.zero);
     }
   }
 
-  void playNextInQueue(SongModel song) {
+  Future<void> playNextInQueue(SongModel song) async {
     if (_queue.isEmpty) {
-      setQueueAndPlay([song], 0);
+      await setQueueAndPlay([song], 0);
       return;
     }
-    _queue.insert(_currentIndex + 1, song);
+    final insertIndex = _currentIndex + 1;
+    _queue.insert(insertIndex, song);
+    await _player.insertAudioSource(insertIndex, _createAudioSource(song));
     notifyListeners();
   }
 
-  void toggleShuffle() {
-    _isShuffle = !_isShuffle;
+  Future<void> reorderQueue(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 ||
+        oldIndex >= _queue.length ||
+        newIndex < 0 ||
+        newIndex >= _queue.length) {
+      return;
+    }
+    final movedSong = _queue.removeAt(oldIndex);
+    _queue.insert(newIndex, movedSong);
+    await _player.moveAudioSource(oldIndex, newIndex);
     notifyListeners();
   }
 
-  void cycleRepeatOption() {
+  Future<void> toggleShuffle() async {
+    final enable = !_isShuffle;
+    if (enable) {
+      await _player.shuffle();
+    }
+    await _player.setShuffleModeEnabled(enable);
+    _isShuffle = enable;
+    notifyListeners();
+  }
+
+  Future<void> cycleRepeatOption() async {
     switch (_repeatOption) {
       case RepeatOption.off:
+        await _player.setLoopMode(LoopMode.all);
         _repeatOption = RepeatOption.all;
         break;
       case RepeatOption.all:
+        await _player.setLoopMode(LoopMode.one);
         _repeatOption = RepeatOption.one;
         break;
       case RepeatOption.one:
+        await _player.setLoopMode(LoopMode.off);
         _repeatOption = RepeatOption.off;
         break;
     }
     notifyListeners();
-  }
-
-  Future<void> _handleSongCompleted() async {
-    if (_repeatOption == RepeatOption.one) {
-      await seek(Duration.zero);
-      await _player.play();
-    } else {
-      await next();
-    }
   }
 
   @override

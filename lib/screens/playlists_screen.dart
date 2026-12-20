@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/playlist_model.dart';
 import '../models/song_model.dart';
 import '../services/audio_player_service.dart';
@@ -10,6 +10,8 @@ class PlaylistsScreen extends StatefulWidget {
   final Future<void> Function(String name) onCreatePlaylist;
   final Future<void> Function(PlaylistModel playlist) onDeletePlaylist;
   final Future<void> Function(PlaylistModel playlist, SongModel song) onRemoveSong;
+  final Future<void> Function(
+      PlaylistModel playlist, int oldIndex, int newIndex) onReorderSongs;
 
   const PlaylistsScreen({
     super.key,
@@ -18,6 +20,7 @@ class PlaylistsScreen extends StatefulWidget {
     required this.onCreatePlaylist,
     required this.onDeletePlaylist,
     required this.onRemoveSong,
+    required this.onReorderSongs,
   });
 
   @override
@@ -33,7 +36,8 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF282828),
-        title: const Text('Nova Playlist', style: TextStyle(color: Colors.white)),
+        title:
+            const Text('Nova Playlist', style: TextStyle(color: Colors.white)),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -52,10 +56,12 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar', style: TextStyle(color: Colors.white70)),
+            child:
+                const Text('Cancelar', style: TextStyle(color: Colors.white70)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1DB954)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1DB954)),
             onPressed: () async {
               final name = controller.text.trim();
               if (name.isNotEmpty) {
@@ -64,7 +70,9 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 setState(() {});
               }
             },
-            child: const Text('Criar', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+            child: const Text('Criar',
+                style: TextStyle(
+                    color: Colors.black, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -73,7 +81,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Se uma playlist estiver aberta, mostra as músicas dentro dela
+    // Se uma playlist estiver aberta, mostra as músicas com suporte a pressionar e arrastar
     if (_selectedPlaylist != null) {
       final playlist = _selectedPlaylist!;
       return Column(
@@ -87,13 +95,23 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                   onPressed: () => setState(() => _selectedPlaylist = null),
                 ),
                 Expanded(
-                  child: Text(
-                    playlist.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        playlist.name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (playlist.songs.length > 1)
+                        const Text(
+                          'Segure e arraste para reordenar',
+                          style: TextStyle(color: Colors.white54, fontSize: 12),
+                        ),
+                    ],
                   ),
                 ),
                 if (playlist.songs.isNotEmpty)
@@ -102,9 +120,11 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                       backgroundColor: const Color(0xFF1DB954),
                       foregroundColor: Colors.black,
                     ),
-                    onPressed: () => widget.audioService.setQueueAndPlay(playlist.songs, 0),
+                    onPressed: () =>
+                        widget.audioService.setQueueAndPlay(playlist.songs, 0),
                     icon: const Icon(Icons.play_arrow),
-                    label: const Text('Tocar', style: TextStyle(fontWeight: FontWeight.bold)),
+                    label: const Text('Tocar',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
               ],
             ),
@@ -122,21 +142,44 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 : ListenableBuilder(
                     listenable: widget.audioService,
                     builder: (context, _) {
-                      return ListView.builder(
+                      return ReorderableListView.builder(
+                        buildDefaultDragHandles: false,
                         itemCount: playlist.songs.length,
+                        proxyDecorator: (child, index, animation) {
+                          return Material(
+                            elevation: 8,
+                            color: const Color(0xFF282828),
+                            borderRadius: BorderRadius.circular(10),
+                            child: child,
+                          );
+                        },
+                          onReorderItem: (oldIndex, newIndex) async {
+                          await widget.onReorderSongs(
+                              playlist, oldIndex, newIndex);
+                          setState(() {});
+                        },
+
                         itemBuilder: (context, index) {
                           final song = playlist.songs[index];
-                          final isPlaying = widget.audioService.currentSong?.id == song.id;
-                          return SongTile(
-                            song: song,
-                            isPlaying: isPlaying,
-                            onTap: () => widget.audioService.setQueueAndPlay(playlist.songs, index),
-                            onPlayNext: () => widget.audioService.playNextInQueue(song),
-                            onAddToPlaylist: () {},
-                            onRemoveFromPlaylist: () async {
-                              await widget.onRemoveSong(playlist, song);
-                              setState(() {});
-                            },
+                          final isPlaying =
+                              widget.audioService.currentSong?.id == song.id;
+
+                          return ReorderableDelayedDragStartListener(
+                            key: ValueKey('${playlist.id}_${song.id}'),
+                            index: index,
+                            child: SongTile(
+                              song: song,
+                              isPlaying: isPlaying,
+                              onTap: () => widget.audioService
+                                  .setQueueAndPlay(playlist.songs, index),
+                              onPlayNext: () =>
+                                  widget.audioService.playNextInQueue(song),
+                              onAddToPlaylist: () {},
+                              onRemoveFromPlaylist: () async {
+                                await widget.onRemoveSong(playlist, song);
+                                setState(() {});
+                              },
+                            ),
                           );
                         },
                       );
@@ -170,7 +213,8 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 ),
                 onPressed: _showCreateDialog,
                 icon: const Icon(Icons.add),
-                label: const Text('Nova', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text('Nova',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -196,18 +240,22 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                           color: Colors.grey[850],
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.queue_music, color: Color(0xFF1DB954)),
+                        child: const Icon(Icons.queue_music,
+                            color: Color(0xFF1DB954)),
                       ),
                       title: Text(
                         playlist.name,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
                         '${playlist.songs.length} música(s)',
-                        style: const TextStyle(color: Colors.white60, fontSize: 13),
+                        style: const TextStyle(
+                            color: Colors.white60, fontSize: 13),
                       ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.white54),
+                        icon: const Icon(Icons.delete_outline,
+                            color: Colors.white54),
                         onPressed: () async {
                           await widget.onDeletePlaylist(playlist);
                           setState(() {});

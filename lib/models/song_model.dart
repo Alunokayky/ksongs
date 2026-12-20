@@ -5,6 +5,7 @@ class SongModel {
   final String album;
   final String filePath;
   final Duration? duration;
+  final String? coverPath;
 
   SongModel({
     required this.id,
@@ -13,9 +14,27 @@ class SongModel {
     this.album = 'Álbum Desconhecido',
     required this.filePath,
     this.duration,
+    this.coverPath,
   });
 
-  // Converte a música para texto (Map/JSON) para salvar nas playlists locais
+  SongModel copyWith({
+    String? title,
+    String? artist,
+    String? album,
+    Duration? duration,
+    String? coverPath,
+  }) {
+    return SongModel(
+      id: id,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      filePath: filePath,
+      duration: duration ?? this.duration,
+      coverPath: coverPath ?? this.coverPath,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -24,10 +43,10 @@ class SongModel {
       'album': album,
       'filePath': filePath,
       'durationMs': duration?.inMilliseconds,
+      'coverPath': coverPath,
     };
   }
 
-  // Reconstrói o objeto SongModel a partir dos dados salvos no aparelho
   factory SongModel.fromMap(Map<String, dynamic> map) {
     return SongModel(
       id: map['id'] ?? '',
@@ -38,6 +57,7 @@ class SongModel {
       duration: map['durationMs'] != null
           ? Duration(milliseconds: map['durationMs'])
           : null,
+      coverPath: map['coverPath'],
     );
   }
 }

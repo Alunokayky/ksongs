@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/song_model.dart';
+import 'song_cover.dart';
 
 class SongTile extends StatelessWidget {
   final SongModel song;
@@ -21,22 +22,16 @@ class SongTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = const Color(0xFF1DB954); // Verde estilo Spotify
+    const activeColor = Color(0xFF1DB954);
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       onTap: onTap,
-      leading: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: isPlaying ? activeColor.withValues(alpha: 0.2) : Colors.grey[850],
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          isPlaying ? Icons.graphic_eq : Icons.music_note,
-          color: isPlaying ? activeColor : Colors.white70,
-        ),
+      leading: SongCover(
+        coverPath: song.coverPath,
+        size: 48,
+        borderRadius: 8,
+        isPlaying: isPlaying,
       ),
       title: Text(
         song.title,
@@ -80,7 +75,8 @@ class SongTile extends StatelessWidget {
               children: [
                 Icon(Icons.playlist_add, color: Colors.white70, size: 20),
                 SizedBox(width: 10),
-                Text('Adicionar à playlist', style: TextStyle(color: Colors.white)),
+                Text('Adicionar à playlist',
+                    style: TextStyle(color: Colors.white)),
               ],
             ),
           ),
@@ -89,9 +85,11 @@ class SongTile extends StatelessWidget {
               value: 'remove',
               child: Row(
                 children: [
-                  Icon(Icons.remove_circle_outline, color: Colors.redAccent, size: 20),
+                  Icon(Icons.remove_circle_outline,
+                      color: Colors.redAccent, size: 20),
                   SizedBox(width: 10),
-                  Text('Remover da playlist', style: TextStyle(color: Colors.redAccent)),
+                  Text('Remover da playlist',
+                      style: TextStyle(color: Colors.redAccent)),
                 ],
               ),
             ),
