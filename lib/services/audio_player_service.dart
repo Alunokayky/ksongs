@@ -8,7 +8,9 @@ import '../models/song_model.dart';
 enum RepeatOption { off, all, one }
 
 class AudioPlayerService extends ChangeNotifier {
-  final AudioPlayer _player = AudioPlayer();
+  late final AudioPlayer _player;
+  AndroidEqualizer? _equalizer;
+  AndroidLoudnessEnhancer? _loudnessEnhancer;
 
   List<SongModel> _queue = [];
   int _currentIndex = -1;
@@ -30,8 +32,29 @@ class AudioPlayerService extends ChangeNotifier {
   Stream<Duration?> get durationStream => _player.durationStream;
 
   AudioPlayerService() {
+    _initPlayer();
     _initAudioSession();
     _listenToPlayerStreams();
+  }
+
+  void _initPlayer() {
+    if (Platform.isAndroid) {
+      _equalizer = AndroidEqualizer();
+      _loudnessEnhancer = AndroidLoudnessEnhancer();
+      _player = AudioPlayer(
+        audioPipeline: AudioPipeline(
+          androidAudioEffects: [
+            _loudnessEnhancer!,
+            _equalizer!,
+          ],
+        ),
+      );
+      _loudnessEnhancer!.setEnabled(true);
+      _loudnessEnhancer!.setTargetGain(0.15);
+      _equalizer!.setEnabled(true);
+    } else {
+      _player = AudioPlayer();
+    }
   }
 
   Future<void> _initAudioSession() async {
@@ -91,13 +114,12 @@ class AudioPlayerService extends ChangeNotifier {
   AudioSource _createAudioSource(SongModel song) {
     if (Platform.isAndroid || Platform.isIOS) {
       Uri? artUri;
-      final dynamic songDynamic = song;
-      try {
-        final String? coverPath = songDynamic.coverPath;
-        if (coverPath != null && coverPath.isNotEmpty) {
-          artUri = Uri.file(coverPath);
-        }
-      } catch (_) {}
+      final String? coverPath = song.coverPath;
+      if (coverPath != null &&
+          coverPath.isNotEmpty &&
+          File(coverPath).existsSync()) {
+        artUri = Uri.file(coverPath);
+      }
 
       return AudioSource.file(
         song.filePath,
@@ -106,6 +128,7 @@ class AudioPlayerService extends ChangeNotifier {
           title: song.title,
           artist: song.artist,
           album: song.album,
+          duration: song.duration,
           artUri: artUri,
         ),
       );
@@ -119,6 +142,7 @@ class AudioPlayerService extends ChangeNotifier {
 
     _queue = List.from(songs);
     _currentIndex = startIndex;
+    notifyListeners();
 
     try {
       final sources = _queue.map(_createAudioSource).toList();
@@ -194,12 +218,10 @@ class AudioPlayerService extends ChangeNotifier {
   }
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
-    if (oldIndex < 0 ||
-        oldIndex >= _queue.length ||
-        newIndex < 0 ||
-        newIndex >= _queue.length) {
-      return;
-    }
+    if (oldIndex < 0 || oldIndex >= _queue.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (newIndex < 0 || newIndex >= _queue.length) return;
+
     final movedSong = _queue.removeAt(oldIndex);
     _queue.insert(newIndex, movedSong);
     await _player.moveAudioSource(oldIndex, newIndex);

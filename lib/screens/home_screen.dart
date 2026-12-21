@@ -30,13 +30,18 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedTab = 0; // 0 = Biblioteca, 1 = Playlists
   bool _isLoading = true;
 
-  @override
+    @override
   void initState() {
     super.initState();
-    _loadSavedData();
+    _initPermissionsAndData();
+  }
+
+  Future<void> _initPermissionsAndData() async {
     if (Platform.isAndroid) {
-      Permission.notification.request();
+      await Permission.audio.request();
+      await Permission.notification.request();
     }
+    await _loadSavedData();
   }
 
   Future<void> _loadSavedData() async {
@@ -50,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     _refreshMissingCovers();
   }
+
 
   // Extrai capas em segundo plano para músicas que já estavam salvas sem capa
   Future<void> _refreshMissingCovers() async {
@@ -148,6 +154,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _reorderSongsInPlaylist(
       PlaylistModel playlist, int oldIndex, int newIndex) async {
     setState(() {
+      if (newIndex > oldIndex) {
+        newIndex -= 1;
+      }
       final movedSong = playlist.songs.removeAt(oldIndex);
       playlist.songs.insert(newIndex, movedSong);
     });

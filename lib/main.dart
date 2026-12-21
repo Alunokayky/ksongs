@@ -7,15 +7,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (Platform.isAndroid || Platform.isIOS) {
-    try {
-      await JustAudioBackground.init(
-        androidNotificationChannelId: 'com.example.ksongs.channel.audio',
-        androidNotificationChannelName: 'Reprodução Ksongs',
-        androidNotificationOngoing: true,
-      ).timeout(const Duration(seconds: 3));
-    } catch (e) {
-      debugPrint('Aviso na inicialização do background audio: $e');
-    }
+    await JustAudioBackground.init(
+      androidNotificationChannelId: 'com.example.ksongs.channel.audio',
+      androidNotificationChannelName: 'Reprodução Ksongs',
+      androidNotificationOngoing: true,
+      androidNotificationIcon: 'mipmap/ic_launcher',
+      androidShowNotificationBadge: true,
+    );
   }
 
   runApp(const KsongsApp());
