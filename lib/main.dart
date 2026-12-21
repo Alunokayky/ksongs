@@ -12,7 +12,9 @@ Future<void> main() async {
       androidNotificationChannelName: 'Reprodução Ksongs',
       androidNotificationOngoing: true,
       androidNotificationIcon: 'mipmap/ic_launcher',
+      androidNotificationClickStartsActivity: true,
       androidShowNotificationBadge: true,
+      preloadArtwork: true,
     );
   }
 

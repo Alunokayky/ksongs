@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    
 
     <application
         android:label="Ksongs"
@@ -31,14 +32,16 @@
             </intent-filter>
         </activity>
 
-        <service
-            android:name="com.ryanheise.audioservice.AudioService"
-            android:foregroundServiceType="mediaPlayback"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.media.browse.MediaBrowserService" />
-            </intent-filter>
-        </service>
+             <service
+         android:name="com.ryanheise.audioservice.AudioService"
+         android:foregroundServiceType="mediaPlayback"
+         android:exported="true"
+         android:permission="android.permission.BIND_MEDIA_BROWSER_SERVICE">
+         <intent-filter>
+             <action android:name="android.media.browse.MediaBrowserService" />
+         </intent-filter>
+     </service>
+
 
         <receiver
             android:name="com.ryanheise.audioservice.MediaButtonReceiver"
