@@ -1,22 +1,21 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio_background/just_audio_background.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'screens/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (Platform.isAndroid || Platform.isIOS) {
-    if (Platform.isAndroid) {
-      await Permission.notification.request();
+    try {
+      await JustAudioBackground.init(
+        androidNotificationChannelId: 'com.example.ksongs.channel.audio',
+        androidNotificationChannelName: 'Reprodução Ksongs',
+        androidNotificationOngoing: true,
+      ).timeout(const Duration(seconds: 3));
+    } catch (e) {
+      debugPrint('Aviso na inicialização do background audio: $e');
     }
-
-    await JustAudioBackground.init(
-      androidNotificationChannelId: 'com.example.ksongs.channel.audio',
-      androidNotificationChannelName: 'Reprodução Ksongs',
-      androidNotificationOngoing: true,
-    );
   }
 
   runApp(const KsongsApp());

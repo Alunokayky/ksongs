@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../models/playlist_model.dart';
 import '../models/song_model.dart';
 import '../services/audio_player_service.dart';
@@ -33,6 +34,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadSavedData();
+    if (Platform.isAndroid) {
+      Permission.notification.request();
+    }
   }
 
   Future<void> _loadSavedData() async {
